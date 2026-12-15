@@ -41,6 +41,9 @@ select.sortsel{flex:0 0 auto;background:var(--panel);border:1px solid var(--line
 .empty b{display:block;font-family:'Zen Maru Gothic',sans-serif;font-size:15px;color:var(--text);margin-bottom:6px;font-weight:700;}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;transition:border-color .16s ease,background .16s ease;}
 .card.open{border-color:var(--accent-dim);background:var(--panel-2);}
+.card.watching{border-color:#ff5b52;}
+.card.watching.open{border-color:#ff5b52;background:var(--panel-2);}
+.watching{color:#ff5b52;font-weight:700;font-style:normal;}
 .head{display:flex;align-items:center;gap:9px;padding:9px 11px;cursor:pointer;user-select:none;}
 .rank{flex:0 0 auto;width:26px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:12.5px;font-weight:600;color:#9aa2b8;}
 .rank.r1{color:var(--gold);font-size:15px;}
@@ -110,12 +113,14 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
 .recallbtn.on{opacity:1;border:1px dashed var(--accent-dim);background:rgba(95,216,196,.09);color:var(--accent);}
 .recallbtn.on:active{border-style:solid;}
 .dupnote{display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:var(--warn);font-style:normal;font-weight:700;}
-.sheet.sheet-top{z-index:60;}
-.duplist{display:flex;flex-direction:column;gap:7px;max-height:46vh;max-height:46dvh;overflow-y:auto;}
-.dupitem{display:flex;gap:9px;align-items:baseline;width:100%;min-width:0;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:inherit;font-size:13.5px;font-weight:700;color:inherit;cursor:pointer;}
-.dupitem:active{border-color:var(--accent-dim);}
-.dupitem .dtitle{flex:1 1 auto;min-width:0;word-break:break-word;line-height:1.45;}
-.dupitem .dmeta{flex:0 0 auto;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--dim);white-space:nowrap;}
+.filterbar{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 2px;}
+.fchip{border:1px solid var(--line);background:var(--bg);color:var(--dim);border-radius:20px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;}
+.fchip.on{border-color:var(--accent-dim);background:rgba(95,216,196,.12);color:var(--accent);}
+.genrebtn{width:100%;border:1px dashed var(--line);background:var(--bg);color:var(--dim);border-radius:9px;padding:10px 11px;font-size:13px;font-weight:700;cursor:pointer;text-align:left;word-break:break-word;}
+.genrebtn.has{border-style:solid;border-color:var(--accent-dim);color:var(--accent);background:rgba(95,216,196,.09);}
+.genchips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px;}
+.genchip{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:20px;padding:9px 13px;font-size:12.5px;cursor:pointer;}
+.genchip.on{border-color:var(--accent-dim);background:rgba(95,216,196,.14);color:var(--accent);font-weight:700;}
 .calcbtn{
   flex:1 1 auto;white-space:nowrap;border:1px dashed var(--accent-dim);
   background:rgba(95,216,196,.09);color:var(--accent);border-radius:9px;
@@ -166,6 +171,11 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
   </div>
 </header>
 <div class="errbar" id="errbar" hidden></div>
+<div class="filterbar" id="filterbar">
+  <button class="fchip" id="chip_watching" type="button">視聴中</button>
+  <button class="fchip" id="chip_watched" type="button">視聴済み</button>
+  <button class="fchip" id="chip_genre" type="button">ジャンル</button>
+</div>
 
 <main id="list" class="list"></main>
 <div class="foot" id="foot"></div>
@@ -181,9 +191,11 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
   <label class="f"><span>作品名 <em style="color:var(--warn);font-style:normal">*</em></span>
     <span class="titlewrap">
       <input id="f_title" class="inp" type="text" placeholder="例：〇〇の物語" autocomplete="off">
-      <button id="recallbtn" class="recallbtn" type="button" aria-disabled="true">重複リスト</button>
+      <button id="recallbtn" class="recallbtn" type="button" aria-disabled="true">記録呼び出し</button>
     </span>
-    <em class="dupnote hide" id="dupnote"></em></label>
+    <em class="dupnote hide" id="dupnote">*同じ作品の記録が存在します</em></label>
+  <label class="f"><span>ジャンル</span>
+    <button id="genrebtn" class="genrebtn" type="button">ジャンルを選択する</button></label>
   <div class="three">
     <label class="f"><span>キャラ</span><input id="f_char" class="inp" type="text" inputmode="decimal"></label>
     <label class="f"><span>シナリオ</span><input id="f_scenario" class="inp" type="text" inputmode="decimal"></label>
@@ -200,7 +212,7 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
   </div>
   <div class="two">
     <label class="f"><span>作成日</span><input id="f_createdAt" class="inp" type="date"></label>
-    <label class="f"><span>視聴回数（周）</span><input id="f_watch" class="inp" type="number" min="1" step="1" inputmode="numeric"></label>
+    <label class="f"><span>視聴回数（周）</span><input id="f_watch" class="inp" type="number" min="0" step="1" inputmode="numeric"></label>
   </div>
   <label class="f"><span>備考</span><textarea id="f_note" class="inp" placeholder="感想・メモなど"></textarea></label>
   <label class="f"><span>作品公式Twitter（URL）</span><input id="f_link" class="inp" type="url" placeholder="https://" autocomplete="off"></label>
@@ -214,7 +226,7 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
 <section class="sheet" id="menusheet" aria-hidden="true">
   <div class="grab"></div>
   <h2>メニュー</h2>
-  <p class="hint" id="menuhint">追加・編集・削除のときはパスワードの入力が必要です。</p>
+  <p class="hint" id="menuhint">記録を削除するときはパスワードの入力が必要です。</p>
   <button class="menurow" id="m_cloud" type="button"><span>共有サーバーの設定・確認<small id="menucloudsmall">現在の状態を表示</small></span><span class="arw">›</span></button>
   <button class="menurow" id="m_export" type="button"><span>バックアップを書き出す（JSON）<small>機種変更・復元用</small></span><span class="arw">›</span></button>
   <button class="menurow" id="m_import" type="button"><span>バックアップを読み込む（JSON）<small>書き出したファイルを選択</small></span><span class="arw">›</span></button>
@@ -248,6 +260,18 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
   </div>
 </section>
 
+<!-- ジャンル選択シート -->
+<section class="sheet" id="genresheet" aria-hidden="true">
+  <div class="grab"></div>
+  <h2 id="genretitle">ジャンルを選択</h2>
+  <p class="hint" id="genrehint"></p>
+  <div class="genchips" id="genchips"></div>
+  <div class="actrow">
+    <button class="btn ghost" id="genrecancel" type="button">やめる</button>
+    <button class="btn primary" id="genredone" type="button">完了</button>
+  </div>
+</section>
+
 <!-- パスワード -->
 <section class="sheet" id="passsheet" aria-hidden="true">
   <div class="grab"></div>
@@ -267,17 +291,6 @@ label.f .titlewrap{display:flex;margin-bottom:0;font-size:inherit;color:inherit;
   <h2 id="dialogtitle">確認</h2>
   <p class="hint" id="dialogmsg"></p>
   <div class="actrow" id="dialogbtns"></div>
-</section>
-
-<!-- 重複リストのシート -->
-<section class="sheet sheet-top" id="dupsheet" aria-hidden="true">
-  <div class="grab"></div>
-  <h2>重複リスト</h2>
-  <p class="hint" id="duphint"></p>
-  <div class="duplist" id="duplist"></div>
-  <div class="actrow">
-    <button class="btn ghost" id="dupclose" type="button">閉じる</button>
-  </div>
 </section>
 
 <input type="file" id="fileinput" accept=".json,application/json" style="display:none">
@@ -329,6 +342,9 @@ const USE_ANONYMOUS_AUTH = true;
     { key: 'other', label: '追加点' }
   ];
 
+  /* ジャンル（DMM TVの18ジャンル） */
+  const GENRES = ['異世界', 'アクション', '青春・学園', 'SF', '恋愛・ラブコメ', 'ロボット・メカ', '歴史・時代劇', '戦争・戦記', '劇場版アニメ', 'ファンタジー', 'アドベンチャー', 'コメディ', '日常・ハートフル', 'サスペンス・ミステリー', 'スポーツ', 'ホラー', '料理・グルメ', 'R指定'];
+
   const $ = (s) => document.querySelector(s);
   const listEl = $('#list');
   const countEl = $('#count');
@@ -344,18 +360,19 @@ const USE_ANONYMOUS_AUTH = true;
   const cloudSheet = $('#cloudsheet');
   const passSheet = $('#passsheet');
   const dialogSheet = $('#dialogsheet');
+  const genreSheet = $('#genresheet');
   const dupNote = $('#dupnote');
   const recallBtn = $('#recallbtn');
-  const dupSheet = $('#dupsheet');
   const toastEl = $('#toast');
 
   const items = new Map();
   let editingId = null;
-  /* 「重複リスト」から呼び出した記録のID（その記録自身を重複扱いしないため） */
-  let recalledId = null;
   let sortKey = 'total';
   let sortAsc = false;
   let query = '';
+  const watchFilter = new Set();
+  let genreFilter = [];
+  let formGenres = [];
   const openIds = new Set();
   const copyOpen = new Set();
 
@@ -415,7 +432,13 @@ const USE_ANONYMOUS_AUTH = true;
   /* 〇〇周視聴 */
   function watchText(e) {
     const n = parseNum(e && e.watchCount);
+    if (n === 0) return '視聴中';
     return (n === null || n < 1 ? 1 : Math.floor(n)) + '周視聴';
+  }
+  /* 視聴中（下書き）の記録か: 視聴回数が 0 のもの */
+  function isWatching(e) {
+    const n = parseNum(e && e.watchCount);
+    return n !== null && n === 0;
   }
   /* 追加順の並べ替えに使う日付 */
   function dateVal(e) {
@@ -461,8 +484,9 @@ const USE_ANONYMOUS_AUTH = true;
     o.createdAt = typeof x.createdAt === 'string' ? x.createdAt : '';
     o.prevDate = typeof x.prevDate === 'string' ? x.prevDate : '';
     const w = parseNum(x.watchCount);
-    o.watchCount = (w === null || w < 1) ? 1 : Math.floor(w);
+    o.watchCount = (w === null) ? 1 : Math.max(0, Math.floor(w));
     o.order = Number(x.order) || 0;
+    o.genres = Array.isArray(x.genres) ? x.genres.filter((g) => GENRES.indexOf(g) !== -1) : [];
     return o;
   }
 
@@ -745,11 +769,13 @@ const USE_ANONYMOUS_AUTH = true;
   }
 
   /* ---------------- コピー用テキスト ----------------
-     表示形式: タイトル キャラ〇〇 シナリオ〇〇 作画〇〇 テンポ〇〇 追加点〇〇 合計〇〇点
-     （区切りは半角スペース、ラベルと数字の間に空白は入れない、点は合計のみ） */
+   表示形式: タイトル [ジャンル]〇〇/〇〇 キャラ〇〇 シナリオ〇〇 作画〇〇 テンポ〇〇 追加点〇〇 合計〇〇点
+   （区切りは半角スペース、ラベルと数字の間に空白は入れない、点は合計のみ、ジャンルの区切りは / ） */
   function copyText(e) {
     if (!e) return '';
+    const gs = Array.isArray(e.genres) ? e.genres.filter((g) => GENRES.indexOf(g) !== -1) : [];
     return String(e.title || '').trim()
+      + ' [ジャンル]' + (gs.length ? gs.join('/') : '—')
       + ' キャラ' + fmtNum(e.char)
       + ' シナリオ' + fmtNum(e.scenario)
       + ' 作画' + fmtNum(e.art)
@@ -802,9 +828,11 @@ const USE_ANONYMOUS_AUTH = true;
   }
   function all() { return Array.from(items.values()); }
   function visibleEntries() {
-    const q = normalizeTitle(query);
+    const q = query.trim().toLowerCase();
     let arr = all();
-    if (q) arr = arr.filter((e) => normalizeTitle(e.title).indexOf(q) >= 0);
+    if (q) arr = arr.filter((e) => String(e.title || '').toLowerCase().includes(q));
+    if (watchFilter.size) arr = arr.filter((e) => watchFilter.has(isWatching(e) ? 'watching' : 'watched'));
+    if (genreFilter.length) arr = arr.filter((e) => genreFilter.every((g) => (e.genres || []).indexOf(g) !== -1));
     const dir = sortAsc ? 1 : -1;
     arr.sort((a, b) => {
       let av, bv;
@@ -833,7 +861,7 @@ const USE_ANONYMOUS_AUTH = true;
 
     if (!arr.length) {
       listEl.innerHTML = items.size
-        ? '<div class="empty"><b>該当なし</b>検索語を変えてみてください。</div>'
+        ? '<div class="empty"><b>該当なし</b>検索語・絞り込みを変えてみてください。</div>'
         : '<div class="empty"><b>まだ記録がありません</b>右下の ＋ から作品を追加すると、ここに一覧が並びます。</div>';
       return;
     }
@@ -870,18 +898,20 @@ const USE_ANONYMOUS_AUTH = true;
           '</div>'
         : '';
       const noteHtml = String(e.note || '').trim() ? '<div class="note">' + esc(e.note) + '</div>' : '';
+      const watching = isWatching(e);
       const dateParts = [e.createdAt ? '作成日 ' + fmtDate(e.createdAt) : '作成日 未設定'];
       const gap = gapText(e);
       if (gap) dateParts.push(gap);
-      dateParts.push(watchText(e));
-      const dateTxt = dateParts.join(' ');
+      const dateTxt = dateParts.map(esc).join(' ')
+        + (watching ? ' <span class="watching">(視聴中)</span>' : ' ' + esc(watchText(e)));
+      const dateHtml = dateTxt;
       return '' +
-        '<article class="card' + (open ? ' open' : '') + '" data-id="' + esc(e.id) + '">' +
+        '<article class="card' + (open ? ' open' : '') + (watching ? ' watching' : '') + '" data-id="' + esc(e.id) + '">' +
           '<div class="head" data-act="toggle">' +
             '<span class="rank' + rankCls + '">' + mark + '</span>' +
             '<span class="mid">' +
               '<span class="title">' + esc(e.title) + '</span>' +
-              '<span class="date">' + esc(dateTxt) + '</span>' +
+              '<span class="date">' + dateHtml + '</span>' +
             '</span>' +
             '<span class="total' + totalClass(e.total) + '">' + esc(fmtNum(e.total)) + '<small>点</small></span>' +
             '<span class="chev">▼</span>' +
@@ -890,7 +920,7 @@ const USE_ANONYMOUS_AUTH = true;
             '<div class="grid">' + cells + '</div>' +
             noteHtml +
             '<div class="rowbtns">' + linkHtml +
-              '<button class="mini" data-act="edit">編集</button>' +
+              '<button class="mini" data-act="edit">' + (watching ? '視聴中の記録を編集' : '編集') + '</button>' +
               '<button class="mini" data-act="copyopen">' + (isCopy ? 'テキストを閉じる' : 'コピー用テキスト') + '</button>' +
               '<button class="mini del" data-act="del">削除</button>' +
             '</div>' +
@@ -901,7 +931,7 @@ const USE_ANONYMOUS_AUTH = true;
   }
 
   /* ---------------- シート ---------------- */
-  const SHEETS = () => [formSheet, menuSheet, cloudSheet, passSheet, dialogSheet, dupSheet];
+  const SHEETS = () => [formSheet, menuSheet, cloudSheet, passSheet, dialogSheet, genreSheet];
   function anyOpen() { return SHEETS().some((s) => s.classList.contains('show')); }
   function openSheet(el) {
     el.classList.add('show');
@@ -921,7 +951,6 @@ const USE_ANONYMOUS_AUTH = true;
     });
     scrim.classList.remove('show');
     editingId = null;
-    recalledId = null;
   }
   let dialogResolve = null;
   function askChoice(opts) {
@@ -982,19 +1011,21 @@ const USE_ANONYMOUS_AUTH = true;
   /* ---------------- フォーム ---------------- */
   function openForm(id) {
     editingId = id || null;
-    recalledId = null;
     const e = id ? items.get(id) : null;
-    $('#formtitle').textContent = e ? '記録を編集' : '作品を追加';
+    $('#formtitle').textContent = e ? (isWatching(e) ? '視聴中の記録を編集' : '記録を編集') : '作品を追加';
     $('#formhint').textContent = e
-      ? '内容を書き換えて保存してください。'
-      : '4項目には当てはまらない評価点、言葉にできない点数を追加点として入力することができます。';
+      ? '内容を書き換えて保存してください。視聴回数を1以上にして保存すると「視聴済み」の記録になります。'
+      : '4項目には当てはまらない評価点、言葉にできない点数を追加点として入力することができます。まだ見ている途中・これから見る作品は、視聴回数を0のままで保存すると「視聴中」になります。';
     $('#f_title').value = e ? e.title : '';
     FIELDS.forEach((f) => { $('#f_' + f.key).value = e ? e[f.key] : ''; });
     $('#f_total').value = e && e.total !== null ? e.total : '';
     /* 新規作成のときだけ今日を初期値にする。
        既存の記録は未設定なら空のまま（勝手に今日を入れない） */
     $('#f_createdAt').value = e ? (e.createdAt || '') : todayISO();
-    $('#f_watch').value = e ? (parseNum(e.watchCount) || 1) : 1;
+    const wv = e ? parseNum(e.watchCount) : 0;
+    $('#f_watch').value = (wv === null || wv < 0) ? (e ? 1 : 0) : Math.floor(wv);
+    formGenres = e && Array.isArray(e.genres) ? e.genres.slice() : [];
+    updateGenreBtn();
     $('#f_note').value = e ? e.note : '';
     $('#f_link').value = e ? e.link : '';
     syncDup();
@@ -1027,11 +1058,13 @@ const USE_ANONYMOUS_AUTH = true;
     toast('合計 ' + rounded + ' を入れました');
   }
   function collect() {
+    const wn = parseNum($('#f_watch').value);
     const o = {
       title: $('#f_title').value.trim(),
       total: parseNum($('#f_total').value.trim()),
       createdAt: $('#f_createdAt').value || '',
-      watchCount: parseNum($('#f_watch').value) || 1,
+      watchCount: (wn === null) ? 1 : Math.max(0, Math.floor(wn)),
+      genres: formGenres.slice(),
       note: $('#f_note').value.trim(),
       link: $('#f_link').value.trim()
     };
@@ -1047,90 +1080,40 @@ const USE_ANONYMOUS_AUTH = true;
     /* 作成日は入力された値をそのまま使う（空にしたら未設定のまま） */
     target.createdAt = src.createdAt;
     const w = parseNum(src.watchCount);
-    target.watchCount = (w === null || w < 1) ? 1 : Math.floor(w);
+    target.watchCount = (w === null) ? 1 : Math.max(0, Math.floor(w));
+    target.genres = (src.genres || []).slice();
     return target;
   }
-  /* ---------------- 作品名の照合（表記ゆれ対応） ---------------- */
-  /* 全角/半角・大文字/小文字・カタカナ/ひらがな・記号や空白の違いを吸収し、
-     「サイレント・ウィッチ」→「さいれんとういっち」の形に揃える。 */
-  function normalizeTitle(v) {
-    let s = String(v == null ? '' : v);
-    try { s = s.normalize('NFKC'); } catch (err) { /* 未対応環境ではそのまま */ }
-    s = s.toLowerCase();
-    /* カタカナ → ひらがな（ヴ→ゔ も含む） */
-    s = s.replace(/[\u30a1-\u30f6]/g, (m) => String.fromCharCode(m.charCodeAt(0) - 0x60));
-    /* 小書き文字を普通の大きさに揃える（ぃ→い、ゃ→や） */
-    s = s.replace(/[ぁぃぅぇぉ]/g, (m) => 'あいうえお'.charAt('ぁぃぅぇぉ'.indexOf(m)));
-    s = s.replace(/[ゃゅょ]/g, (m) => 'やゆよ'.charAt('ゃゅょ'.indexOf(m)));
-    s = s.replace(/ゎ/g, 'わ');
-    /* 長音符の有無は問わない（メモリー / メモリ を同じ扱いにする） */
-    s = s.replace(/ー/g, '');
-    /* 空白・記号・約物を落として文字と数字だけ残す */
-    try {
-      s = s.replace(/[^\p{L}\p{N}]/gu, '');
-    } catch (err) {
-      s = s.replace(/[^\w\u3040-\u30ff\u4e00-\u9fff\uff66-\uff9f]/g, '');
-    }
-    return s;
+  /* ---------------- 作品名の重複チェック ---------------- */
+  /* 保存時と同じ正規化（前後の空白を除いて小文字化）で比較する */
+  function titleKey(v) {
+    return String(v == null ? '' : v).trim().toLowerCase();
   }
-  /* 入力した文字を「含む」記録を新しい順で返す（部分一致・編集中の記録は除く） */
-  function findMatched(title, excludeId) {
-    const key = normalizeTitle(title);
-    if (!key) return [];
-    return all()
-      .filter((x) => x.id !== excludeId && normalizeTitle(x.title).indexOf(key) >= 0)
-      .sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0));
-  }
-  /* 完全に同じ作品名の記録（保存時の上書き確認に使う） */
+  /* 同じ作品名の記録を新しい順で返す（編集中の記録そのものは除く） */
   function findSameTitle(title, excludeId) {
-    const key = normalizeTitle(title);
+    const key = titleKey(title);
     if (!key) return [];
     return all()
-      .filter((x) => x.id !== excludeId && normalizeTitle(x.title) === key)
+      .filter((x) => x.id !== excludeId && titleKey(x.title) === key)
       .sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0));
   }
-  /* 入力に合わせて注意書きと「重複リスト」ボタンの状態を切り替える */
+  /* 入力に合わせて注意書きと「記録呼び出し」ボタンの状態を切り替える */
   function syncDup() {
-    const raw = $('#f_title').value.trim();
-    /* 呼び出した記録の作品名から書き換えられたら、呼び出し状態を解除する
-       （別の記録と同じ名前になったときは、これまでどおり警告を出す） */
-    if (recalledId) {
-      const r = items.get(recalledId);
-      if (!r || normalizeTitle(r.title) !== normalizeTitle(raw)) recalledId = null;
-    }
-    /* 編集中の記録・呼び出した記録そのものは重複として数えない */
-    const list = findMatched($('#f_title').value, editingId || recalledId);
-    const has = list.length > 0;
-    if (dupNote) {
-      dupNote.textContent = has ? '*' + raw + 'を含む記録が' + list.length + '件あります' : '';
-      dupNote.classList.toggle('hide', !has);
-    }
+    const dup = findSameTitle($('#f_title').value, editingId);
+    const has = dup.length > 0;
+    if (dupNote) dupNote.classList.toggle('hide', !has);
     if (recallBtn) {
       recallBtn.classList.toggle('on', has);
       recallBtn.setAttribute('aria-disabled', has ? 'false' : 'true');
+      recallBtn.dataset.dupId = has ? dup[0].id : '';
     }
     return has;
   }
-  /* 重複している記録を一覧で出し、選んだものを呼び出せるようにする */
-  function openDupList() {
-    const raw = $('#f_title').value.trim();
-    const list = findMatched($('#f_title').value, editingId || recalledId);
-    if (!list.length) { toast('重複する記録がありません'); return; }
-    $('#duphint').textContent = '「' + raw + '」を含む記録が' + list.length + '件あります。呼び出す記録を選んでください。';
-    $('#duplist').innerHTML = list.map((e) => {
-      const meta = fmtNum(e.total) + '点 · ' + (e.createdAt ? fmtDate(e.createdAt) : '日付なし');
-      return '<button class="dupitem" type="button" data-recall="' + esc(e.id) + '">'
-        + '<span class="dtitle">' + esc(e.title) + '</span>'
-        + '<span class="dmeta">' + esc(meta) + '</span></button>';
-    }).join('');
-    openSheet(dupSheet);
-  }
-  /* 選んだ記録の内容をフォームへ呼び出す（編集状態にはしない） */
-  function recallEntry(id) {
+  /* 同じ作品名の記録内容をフォームへ呼び出す（編集状態にはしない） */
+  function recallSameTitle() {
+    const id = $('#recallbtn').dataset.dupId;
     const e = id ? items.get(id) : null;
     if (!e) return;
-    /* 先に「どの記録を呼び出したか」を確定させ、その記録を重複から外す */
-    recalledId = id;
     $('#f_title').value = e.title;
     FIELDS.forEach((f) => { $('#f_' + f.key).value = e[f.key] == null ? '' : e[f.key]; });
     $('#f_total').value = e.total === null || e.total === undefined ? '' : String(e.total);
@@ -1138,15 +1121,16 @@ const USE_ANONYMOUS_AUTH = true;
     $('#f_watch').value = String(parseNum(e.watchCount) || 1);
     $('#f_note').value = e.note || '';
     $('#f_link').value = e.link || '';
+    formGenres = Array.isArray(e.genres) ? e.genres.slice() : [];
+    updateGenreBtn();
     syncCalcBtn();
     syncDup();
-    closeSheet(dupSheet);
     toast('「' + e.title + '」の記録を呼び出しました');
   }
   async function save() {
     const src = collect();
     if (!src.title) { toast('作品名を入力してください'); return; }
-    if (src.total === null) { toast('「自動計算」を押して合計を入れてください'); return; }
+    if (src.watchCount >= 1 && src.total === null) { toast('「自動計算」を押して合計を入れてください'); return; }
 
     if (editingId) {
       const e = items.get(editingId);
@@ -1171,7 +1155,7 @@ const USE_ANONYMOUS_AUTH = true;
       if (pick !== 'overwrite' && pick !== 'new') return;
       if (pick === 'overwrite') {
         const prevDate = target.createdAt || '';
-        const prevWatch = parseNum(target.watchCount) || 1;
+        const prevWatch = parseNum(target.watchCount) || 0;
         applyTo(target, src);
         if (prevDate) target.prevDate = prevDate;
         target.watchCount = prevWatch + 1;
@@ -1186,14 +1170,14 @@ const USE_ANONYMOUS_AUTH = true;
       id: uid(),
       title: src.title,
       char: src.char, scenario: src.scenario, art: src.art, tempo: src.tempo, other: src.other,
-      total: src.total, note: src.note, link: src.link,
+      total: src.total, note: src.note, link: src.link, genres: src.genres,
       createdAt: src.createdAt || todayISO(),
       prevDate: '',
       watchCount: src.watchCount,
       order: nextOrder()
     }));
     closeAllSheets();
-    toast('追加しました');
+    toast(src.watchCount === 0 ? '追加しました（視聴中）' : '追加しました');
   }
 
   /* ---------------- 書き出し / 読み込み ---------------- */
@@ -1271,11 +1255,75 @@ const USE_ANONYMOUS_AUTH = true;
     fr.readAsText(file);
   }
 
-  /* ---------------- イベント ---------------- */
-  $('#addbtn').addEventListener('click', async () => {
-    if (!(await askPass('記録を追加します。パスワードを入力してください'))) return;
-    openForm(null);
+  /* ---------------- ジャンル選択・絞り込み ---------------- */
+  let genreMode = null;
+  let workGenres = new Set();
+  function updateGenreBtn() {
+    const b = $('#genrebtn');
+    if (!b) return;
+    b.textContent = formGenres.length ? '選択中: ' + formGenres.join(' / ') : 'ジャンルを選択する';
+    b.classList.toggle('has', formGenres.length > 0);
+  }
+  function updateGenreChip() {
+    const b = $('#chip_genre');
+    if (!b) return;
+    b.classList.toggle('on', genreFilter.length > 0);
+    b.textContent = genreFilter.length ? 'ジャンル(' + genreFilter.length + ')' : 'ジャンル';
+  }
+  function updateWatchChips() {
+    $('#chip_watching').classList.toggle('on', watchFilter.has('watching'));
+    $('#chip_watched').classList.toggle('on', watchFilter.has('watched'));
+  }
+  function openGenreSheet(mode) {
+    genreMode = mode;
+    workGenres = new Set(mode === 'form' ? formGenres : genreFilter);
+    $('#genretitle').textContent = mode === 'form' ? 'ジャンルを選択' : 'ジャンルで絞り込み';
+    $('#genrehint').textContent = mode === 'form'
+      ? '当てはまるものを選んで「完了」を押してください。複数選択できます。'
+      : '選んだジャンルをすべて持つ記録だけを表示します（AND検索）。';
+    renderGenreChips();
+    openSheet(genreSheet);
+  }
+  function renderGenreChips() {
+    const box = $('#genchips');
+    box.innerHTML = '';
+    GENRES.forEach((g) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'genchip' + (workGenres.has(g) ? ' on' : '');
+      b.textContent = g;
+      b.addEventListener('click', () => {
+        if (workGenres.has(g)) { workGenres.delete(g); b.classList.remove('on'); }
+        else { workGenres.add(g); b.classList.add('on'); }
+      });
+      box.appendChild(b);
+    });
+  }
+  $('#genrebtn').addEventListener('click', () => openGenreSheet('form'));
+  $('#chip_genre').addEventListener('click', () => openGenreSheet('filter'));
+  $('#genredone').addEventListener('click', () => {
+    if (genreMode === 'form') {
+      formGenres = GENRES.filter((g) => workGenres.has(g));
+      updateGenreBtn();
+    } else {
+      genreFilter = GENRES.filter((g) => workGenres.has(g));
+      updateGenreChip();
+      render();
+    }
+    closeSheet(genreSheet);
   });
+  $('#genrecancel').addEventListener('click', () => closeSheet(genreSheet));
+  $('#chip_watching').addEventListener('click', () => {
+    if (watchFilter.has('watching')) watchFilter.delete('watching'); else watchFilter.add('watching');
+    updateWatchChips(); render();
+  });
+  $('#chip_watched').addEventListener('click', () => {
+    if (watchFilter.has('watched')) watchFilter.delete('watched'); else watchFilter.add('watched');
+    updateWatchChips(); render();
+  });
+
+  /* ---------------- イベント ---------------- */
+  $('#addbtn').addEventListener('click', () => { openForm(null); });
   $('#passok').addEventListener('click', submitPass);
   $('#passcancel').addEventListener('click', () => finishPass(false));
   $('#passinput').addEventListener('keydown', (ev) => {
@@ -1292,12 +1340,7 @@ const USE_ANONYMOUS_AUTH = true;
   });
   $('#f_total').addEventListener('input', syncCalcBtn);
   $('#f_title').addEventListener('input', syncDup);
-  $('#recallbtn').addEventListener('click', openDupList);
-  $('#dupclose').addEventListener('click', () => closeSheet(dupSheet));
-  $('#duplist').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-recall]');
-    if (b) recallEntry(b.dataset.recall);
-  });
+  $('#recallbtn').addEventListener('click', () => { if (syncDup()) recallSameTitle(); });
   $('#m_cloud').addEventListener('click', openCloudSheet);
   $('#c_cancel').addEventListener('click', closeAllSheets);
   $('#c_save').addEventListener('click', saveCloudFromSheet);
@@ -1314,7 +1357,6 @@ const USE_ANONYMOUS_AUTH = true;
       if (openIds.has(id)) openIds.delete(id); else openIds.add(id);
       render();
     } else if (act === 'edit') {
-      if (!(await askPass('記録を編集します。パスワードを入力してください'))) return;
       openForm(id);
     } else if (act === 'copyopen') {
       const e = items.get(id);
@@ -1358,16 +1400,10 @@ const USE_ANONYMOUS_AUTH = true;
     render();
   });
 
-  $('#m_export').addEventListener('click', async () => {
-    if (!(await askPass('バックアップを書き出します。パスワードを入力してください'))) return;
-    exportJson();
-  });
+  $('#m_export').addEventListener('click', exportJson);
   $('#m_csv').addEventListener('click', exportCsv);
   const fileInput = $('#fileinput');
-  $('#m_import').addEventListener('click', async () => {
-    if (!(await askPass('バックアップを読み込みます。パスワードを入力してください'))) return;
-    fileInput.click();
-  });
+  $('#m_import').addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
     if (fileInput.files && fileInput.files[0]) importJson(fileInput.files[0]);
     fileInput.value = '';
